@@ -68,4 +68,21 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var changing_axis = svg.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxis)
+        
+    d3.select("#scatter").on('click', function(){
+        yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
+        
+        bars.transition(500)
+            .attr('cy', function(d) { return yScale(d.position_y_t); })
+            
+        //changing_axis.transition().call(yAxis)
+    })
+    d3.select("#bar").on('click', function(){
+        yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return a - b }))
+        
+        bars.transition(500)
+            .attr('cy', function(d) { return yScale(d.position_y_t); })
+            
+        //changing_axis.transition().call(yAxis)
+    })
 })
