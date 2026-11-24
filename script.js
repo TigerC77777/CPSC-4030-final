@@ -11,7 +11,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         }
     })
 
-    var svg = d3.select("#barchart")
+    var svg = d3.select("#scatterplot")
                 .style("width", dimensions.width)
                 .style("height", dimensions.height)
 
@@ -68,6 +68,26 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var changing_axis = svg.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxis)
+        
+    // Add dropdown options
+    var track_dropdown = d3.select("#tracks")
+    track_dropdown.append('option')
+        .attr("value", "all")
+        .html("All Tracks")
+        .on('click', function(){ bars.transition(500).attr('r', 3) })
+    
+    var tracks = data.map(function(d){ return d.track_id;})
+    var unique_tracks = [...new Set(tracks)]
+    unique_tracks.sort(function(a, b){ return a - b })
+    unique_tracks.forEach(function(d){ 
+        track_dropdown.append('option')
+        .attr("value", d)
+        .html(`Track ${d}`)
+        .on('click', function(){
+            bars.transition(500)
+                .attr('r', function(d2){ return d2.track_id == d ? 3 : 0; })
+        })
+    })
         
     d3.select("#scatter").on('click', function(){
         yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
