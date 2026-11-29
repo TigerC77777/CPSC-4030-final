@@ -29,7 +29,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var bounds = svg.append("g")
         .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
 
-    var bars = bounds
+    var scatterplot = bounds
                 .selectAll("bar")
                 .data(data) 
                 .enter()
@@ -74,7 +74,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     track_dropdown.append('option')
         .attr("value", "all")
         .html("All Tracks")
-        .on('click', function(){ bars.transition(500).attr('r', 3) })
+        .on('click', function(){ scatterplot.transition(500).attr('r', 3) })
     
     var tracks = data.map(function(d){ return d.track_id;})
     var unique_tracks = [...new Set(tracks)]
@@ -84,7 +84,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         .attr("value", d)
         .html(`Track ${d}`)
         .on('click', function(){
-            bars.transition(500)
+            scatterplot.transition(500)
                 .attr('r', function(d2){ return d2.track_id == d ? 3 : 0; })
         })
     })
@@ -92,7 +92,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     d3.select("#scatter").on('click', function(){
         yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
         
-        bars.transition(500)
+        scatterplot.transition(500)
             .attr('cy', function(d) { return yScale(d.position_y_t); })
             
         //changing_axis.transition().call(yAxis)
@@ -100,7 +100,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     d3.select("#bar").on('click', function(){
         yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return a - b }))
         
-        bars.transition(500)
+        scatterplot.transition(500)
             .attr('cy', function(d) { return yScale(d.position_y_t); })
             
         //changing_axis.transition().call(yAxis)
