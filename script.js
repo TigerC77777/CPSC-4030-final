@@ -11,6 +11,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         }
     })
 
+    // Draw the first visualization, showing positions
     var svg = d3.select("#scatterplot")
                 .style("width", dimensions.width)
                 .style("height", dimensions.height)
@@ -47,6 +48,45 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
                 .attr('cy', function(d) { return yScale(d.position_y_t); })
                 .attr('r', 3)
                 .attr("fill", d => colorScale(d.frame_t))
+          
+    // Draw the second visualization, showing distances
+    var svg_dist = d3.select("#barchart")
+            .style("width", dimensions.width)
+            .style("height", dimensions.height)
+            
+    var xScaleDist = d3.scaleLinear()
+                    .domain([0, d3.max(data.map(function(d){return d.frame_t;}))])
+                    .range([0,dimensions.boundedWidth]);
+    var yScaleDist = d3.scaleLinear()
+                    .domain([0, d3.max(data.map(function(d){return d.DISPLACEMENT;}))])
+                    .range([dimensions.boundedHeight,0]);
+    var tracks = data.map(function(d){ return d.track_id;})
+    var unique_tracks = [...new Set(tracks)]
+    unique_tracks.sort(function(a, b){ return a - b })
+    var colorScaleDist = d3.scaleOrdinal()
+                    .domain(unique_tracks)
+                    .range(["#000000", "#ff0000"])
+         
+    var bounds_dist = svg_dist.append("g")
+        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
+    var distchart = bounds_dist
+                .selectAll("bar")
+                .data(data)
+                .enter()
+                .append('circle')
+                .on('mouseover', function(d, i){
+                    d3.select(this)
+                    .attr("stroke", "black")
+                    .attr("stroke-width", "1")
+                })
+                .on('mouseout', function(d, i){
+                    d3.select(this)
+                    .attr("stroke-width", "0")
+                })
+                .attr('cx', function(d) { return xScaleDist(d.frame_t); })
+                .attr('cy', function(d) { return yScaleDist(d.DISPLACEMENT); })
+                .attr('r', 3)
+                .attr('fill', d => colorScaleDist(d.track_id))
 
     var xAxis = d3.axisBottom(xScale)
             .tickValues(xScale.domain().filter(function(d,i){ return !(i%100)})).tickSizeOuter(0)
@@ -68,13 +108,16 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var changing_axis = svg.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxis)
-        
+
     // Add dropdown options
     var track_dropdown = d3.select("#tracks")
     track_dropdown.append('option')
         .attr("value", "all")
         .html("All Tracks")
-        .on('click', function(){ scatterplot.transition(500).attr('r', 3) })
+        .on('click', function(){
+            scatterplot.transition(500).attr('r', 3);
+            distchart.transition(500).attr('r', 3);
+        })
     
     var tracks = data.map(function(d){ return d.track_id;})
     var unique_tracks = [...new Set(tracks)]
@@ -84,25 +127,8 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         .attr("value", d)
         .html(`Track ${d}`)
         .on('click', function(){
-            scatterplot.transition(500)
-                .attr('r', function(d2){ return d2.track_id == d ? 3 : 0; })
+            scatterplot.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
+            distchart.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
         })
-    })
-        
-    d3.select("#scatter").on('click', function(){
-        yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
-        
-        scatterplot.transition(500)
-            .attr('cy', function(d) { return yScale(d.position_y_t); })
-            
-        //changing_axis.transition().call(yAxis)
-    })
-    d3.select("#bar").on('click', function(){
-        yScale.domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return a - b }))
-        
-        scatterplot.transition(500)
-            .attr('cy', function(d) { return yScale(d.position_y_t); })
-            
-        //changing_axis.transition().call(yAxis)
     })
 })
