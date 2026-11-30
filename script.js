@@ -54,8 +54,9 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
             .style("width", dimensions.width)
             .style("height", dimensions.height)
             
+    //console.log(d3.max(data.map(function(d){return d.frame_t;})))
     var xScaleDist = d3.scaleLinear()
-                    .domain([0, d3.max(data.map(function(d){return d.frame_t;}))])
+                    .domain([0, 384])
                     .range([0,dimensions.boundedWidth]);
     var yScaleDist = d3.scaleLinear()
                     .domain([0, d3.max(data.map(function(d){return d.DISPLACEMENT;}))])
@@ -63,9 +64,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var tracks = data.map(function(d){ return d.track_id;})
     var unique_tracks = [...new Set(tracks)]
     unique_tracks.sort(function(a, b){ return a - b })
-    var colorScaleDist = d3.scaleOrdinal()
-                    .domain(unique_tracks)
-                    .range(["#000000", "#ff0000"])
+    var colorScaleDist = d3.scaleLinear([0, 113], ["#6e40aa", "#aff05b"])
          
     var bounds_dist = svg_dist.append("g")
         .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
@@ -86,8 +85,9 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
                 .attr('cx', function(d) { return xScaleDist(d.frame_t); })
                 .attr('cy', function(d) { return yScaleDist(d.DISPLACEMENT); })
                 .attr('r', 3)
-                .attr('fill', d => colorScaleDist(d.track_id))
+                .attr('fill', d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
 
+    // Setup axes for both visualizations
     var xAxis = d3.axisBottom(xScale)
             .tickValues(xScale.domain().filter(function(d,i){ return !(i%100)})).tickSizeOuter(0)
             .tickFormat(d3.format(".3r"))
@@ -105,7 +105,22 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
             .tickValues(yScale.domain().filter(function(d,i){ return !(i%100)})).tickSizeOuter(0)
             .tickFormat(d3.format(".3r"))
 
-    var changing_axis = svg.append("g")
+    svg.append("g")
+        .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
+        .call(yAxis)
+
+    var xAxisDist = d3.axisBottom(xScaleDist).ticks(20, "s")
+    svg_dist.append("g")
+        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight+dimensions.margin.bottom/4) + ")")
+        .call(xAxisDist)
+        .selectAll("text")	
+        .style("text-anchor", "end")
+        .attr("dx", "-.8em")
+        .attr("dy", ".15em")
+        .attr("transform", "rotate(-65)");   
+        
+    var yAxisDist = d3.axisLeft(yScaleDist).ticks(10, "s")
+    svg_dist.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxis)
 
