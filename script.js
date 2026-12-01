@@ -64,7 +64,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     var tracks = data.map(function(d){ return d.track_id;})
     var unique_tracks = [...new Set(tracks)]
     unique_tracks.sort(function(a, b){ return a - b })
-    var colorScaleDist = d3.scaleLinear([0, 113], ["#6e40aa", "#aff05b"])
+    var colorScaleDist = d3.scaleLinear([0, 113], ["#000000", "#0088ff"])
          
     var bounds_dist = svg_dist.append("g")
         .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
@@ -117,12 +117,12 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         .style("text-anchor", "end")
         .attr("dx", "-.8em")
         .attr("dy", ".15em")
-        .attr("transform", "rotate(-65)");   
+        .attr("transform", "rotate(-65)");
         
-    var yAxisDist = d3.axisLeft(yScaleDist).ticks(10, "s")
+    var yAxisDist = d3.axisLeft(yScaleDist).tickValues([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
     svg_dist.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
-        .call(yAxis)
+        .call(yAxisDist)
 
     // Add dropdown options
     var track_dropdown = d3.select("#tracks")
