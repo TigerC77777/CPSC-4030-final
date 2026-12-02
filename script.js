@@ -1,9 +1,9 @@
 d3.csv("GT_FLD_U87.csv").then(function (data){
 
     var dimensions = ({
-            width: 900, 
-            height: 550,
-            margin: {
+        width: 850,
+        height: 550,
+        margin: {
             top: 10,
             right: 10,
             bottom: 76,
@@ -86,6 +86,29 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
                 .attr('cy', function(d) { return yScaleDist(d.DISPLACEMENT); })
                 .attr('r', 3)
                 .attr('fill', d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
+    
+    // Add lines between points on second visualization
+    var track_groups = []
+    for (let i = 0; i < unique_tracks.length; i++)
+    {
+        var added_array = []
+        data.forEach(function(d){
+            if (d.track_id == unique_tracks[i])
+            {
+                added_array.push(d)
+            }
+        })
+        track_groups.push(added_array)
+    }
+    
+    var bounds_lines = bounds_dist
+    for (let j = 0; j < track_groups.length; j++)
+    {
+        const line = d3.line().x((d) => xScaleDist(d.frame_t)).y((d) => yScaleDist(d.DISPLACEMENT))
+        bounds_lines.append("path").datum(track_groups[j]).attr("d", line)
+                   .attr("stroke", d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
+                   .attr("fill", "none")
+    }
 
     // Setup axes for both visualizations
     var xAxis = d3.axisBottom(xScale)
@@ -144,6 +167,51 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         .on('click', function(){
             scatterplot.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
             distchart.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
+            bounds_lines.transition(500).attr('stroke', function(d2){ return d2.track_id == d ? d => colorScaleDist(unique_tracks.indexOf(d.track_id)) : 'none' });
         })
     })
+    
+    // Add legend
+    var legend = d3.select("#legend")
+    var gradient_pos = legend.append("linearGradient")
+                     .attr("id", "grad1")
+                     .attr("x1", "0%").attr("x2", "100%")
+                     .attr("y1", "0%").attr("y2", "0%")
+    gradient_pos.append("stop").attr("offset", "0%").attr("stop-color", "#000000")
+    gradient_pos.append("stop").attr("offset", "100%").attr("stop-color", "#ff0000")
+    var gradient_dist = legend.append("linearGradient")
+                     .attr("id", "grad2")
+                     .attr("x1", "0%").attr("x2", "100%")
+                     .attr("y1", "0%").attr("y2", "0%")
+    gradient_dist.append("stop").attr("offset", "0%").attr("stop-color", "#000000")
+    gradient_dist.append("stop").attr("offset", "100%").attr("stop-color", "#0088ff")
+    
+    legend.append("rect")
+          .attr("x", 0).attr("y", 21)
+          .attr("width", 250).attr("height", 30)
+          .attr("fill", "url(#grad1)")
+    legend.append("rect")
+          .attr("x", 280).attr("y", 21)
+          .attr("width", 250).attr("height", 30)
+          .attr("fill", "url(#grad2)")
+    legend.append("text")
+          .attr("x", 35).attr("y", 15)
+          .html("Position Legend (Frame)")
+    legend.append("text")
+          .attr("x", 315).attr("y", 15)
+          .html("Distance Legend (Track)")
+    legend.append("text")
+          .attr("x", 5).attr("y", 42).attr("fill", "white")
+          .html("0")
+    legend.append("text")
+          .attr("x", 216).attr("y", 42).attr("fill", "white")
+          .html("384")
+    legend.append("text")
+          .attr("x", 285).attr("y", 42).attr("fill", "white")
+          .html("0")
+    legend.append("text")
+          .attr("x", 490).attr("y", 42).attr("fill", "white")
+          .html("1057")
+          
+    // Add cell life visualization
 })
