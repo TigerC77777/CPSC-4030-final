@@ -104,13 +104,16 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         track_groups.push(added_array)
     }
     
-    var bounds_lines = bounds_dist
+    var bounds_lines = svg_dist.append("g")
+        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
+    const line = d3.line().x((d) => xScaleDist(d.frame_t)).y((d) => yScaleDist(d.DISPLACEMENT))
     for (let j = 0; j < track_groups.length; j++)
     {
-        const line = d3.line().x((d) => xScaleDist(d.frame_t)).y((d) => yScaleDist(d.DISPLACEMENT))
-        bounds_lines.append("path").datum(track_groups[j]).attr("d", line)
-                   .attr("stroke", d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
-                   .attr("fill", "none")
+        bounds_lines.selectAll("bar").data(track_groups[j]).enter()
+                    .append("path").attr("d", line(track_groups[j]))
+                    .attr("stroke", d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
+                    .attr("stroke-width", 1)
+                    .attr("fill", "none")
     }
 
     // Setup axes for both visualizations
