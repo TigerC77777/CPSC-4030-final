@@ -1,8 +1,10 @@
 d3.csv("GT_FLD_U87.csv").then(function (data){
 
     var dimensions = ({
-        width: 850,
-        height: 550,
+        width1: 650,
+        height1: 650,
+        width2: 850,
+        height2: 550,
         margin: {
             top: 10,
             right: 10,
@@ -13,18 +15,20 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
 
     // Draw the first visualization, showing positions
     var svg = d3.select("#scatterplot")
-                .style("width", dimensions.width)
-                .style("height", dimensions.height)
+                .style("width", dimensions.width1)
+                .style("height", dimensions.height1)
 
-    dimensions.boundedWidth = dimensions.width - dimensions.margin.right - dimensions.margin.left
-    dimensions.boundedHeight = dimensions.height - dimensions.margin.top - dimensions.margin.bottom
+    dimensions.boundedWidth1 = dimensions.width1 - dimensions.margin.right - dimensions.margin.left
+    dimensions.boundedHeight1 = dimensions.height1 - dimensions.margin.top - dimensions.margin.bottom
+    dimensions.boundedWidth2 = dimensions.width2 - dimensions.margin.right - dimensions.margin.left
+    dimensions.boundedHeight2 = dimensions.height2 - dimensions.margin.top - dimensions.margin.bottom
     
     var xScale = d3.scaleBand()
             .domain(data.map(function(d){return d.position_x_t;}).sort(function(a, b){ return a - b }))
-            .range([0,dimensions.boundedWidth]).padding(0.2)
+            .range([0,dimensions.boundedWidth1]).padding(0.2)
     var yScale = d3.scaleBand()
             .domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
-            .range([0,dimensions.boundedHeight])
+            .range([0,dimensions.boundedHeight1])
     var colorScale = d3.scaleLinear([0, 384], ["#000000", "#ff0000"])
 
     var bounds = svg.append("g")
@@ -51,16 +55,15 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
           
     // Draw the second visualization, showing distances
     var svg_dist = d3.select("#barchart")
-            .style("width", dimensions.width)
-            .style("height", dimensions.height)
+            .style("width", dimensions.width2)
+            .style("height", dimensions.height2)
             
-    //console.log(d3.max(data.map(function(d){return d.frame_t;})))
     var xScaleDist = d3.scaleLinear()
                     .domain([0, 384])
-                    .range([0,dimensions.boundedWidth]);
+                    .range([0,dimensions.boundedWidth2]);
     var yScaleDist = d3.scaleLinear()
                     .domain([0, d3.max(data.map(function(d){return d.DISPLACEMENT;}))])
-                    .range([dimensions.boundedHeight,0]);
+                    .range([dimensions.boundedHeight2,0]);
     var tracks = data.map(function(d){ return d.track_id;})
     var unique_tracks = [...new Set(tracks)]
     unique_tracks.sort(function(a, b){ return a - b })
@@ -111,41 +114,55 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     }
 
     // Setup axes for both visualizations
-    var xAxis = d3.axisBottom(xScale)
-            .tickValues(xScale.domain().filter(function(d,i){ return !(i%100)})).tickSizeOuter(0)
-            .tickFormat(d3.format(".3r"))
+    var dummyAxisScaleX = d3.scaleLinear()
+                .domain([d3.min(data.map(function(d){return d.position_x_t;})), d3.max(data.map(function(d){return d.position_x_t;}))])
+                .range([0, dimensions.boundedWidth1]);
+    var xAxis = d3.axisBottom(dummyAxisScaleX).ticks(20, "s")
 
     svg.append("g")
-        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight+dimensions.margin.bottom/4) + ")")
+        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight1+dimensions.margin.bottom/4) + ")")
         .call(xAxis)
         .selectAll("text")	
         .style("text-anchor", "end")
         .attr("dx", "-.8em")
         .attr("dy", ".15em")
-        .attr("transform", "rotate(-65)");
+        .attr("transform", "rotate(-65)")
+    svg.append("text")
+        .attr("x", 295).attr("y", 630)
+        .html("X Position")
 
-    var yAxis = d3.axisLeft(yScale)
-            .tickValues(yScale.domain().filter(function(d,i){ return !(i%100)})).tickSizeOuter(0)
-            .tickFormat(d3.format(".3r"))
+    var dummyAxisScaleY = d3.scaleLinear()
+                    .domain([0, 900])
+                    .range([dimensions.boundedHeight1,0]);
+    var yAxis = d3.axisLeft(dummyAxisScaleY).ticks(20, "s")
 
     svg.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxis)
+    svg.append("text")
+        .attr("x", 12).attr("y", 330).attr("transform", "rotate(-90 12,330)")
+        .html("Y Position")
 
     var xAxisDist = d3.axisBottom(xScaleDist).ticks(20, "s")
     svg_dist.append("g")
-        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight+dimensions.margin.bottom/4) + ")")
+        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight2+dimensions.margin.bottom/4) + ")")
         .call(xAxisDist)
         .selectAll("text")	
         .style("text-anchor", "end")
         .attr("dx", "-.8em")
         .attr("dy", ".15em")
         .attr("transform", "rotate(-65)");
+    svg_dist.append("text")
+        .attr("x", 425).attr("y", 530)
+        .html("Frame")
         
     var yAxisDist = d3.axisLeft(yScaleDist).tickValues([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
     svg_dist.append("g")
         .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
         .call(yAxisDist)
+    svg_dist.append("text")
+        .attr("x", 12).attr("y", 290).attr("transform", "rotate(-90 12,290)")
+        .html("Displacement")
 
     // Add dropdown options
     var track_dropdown = d3.select("#tracks")
