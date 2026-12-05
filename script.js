@@ -5,6 +5,8 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
         height1: 650,
         width2: 850,
         height2: 550,
+        width3: 1500,
+        height3: 550,
         margin: {
             top: 10,
             right: 10,
@@ -22,6 +24,8 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     dimensions.boundedHeight1 = dimensions.height1 - dimensions.margin.top - dimensions.margin.bottom
     dimensions.boundedWidth2 = dimensions.width2 - dimensions.margin.right - dimensions.margin.left
     dimensions.boundedHeight2 = dimensions.height2 - dimensions.margin.top - dimensions.margin.bottom
+    dimensions.boundedWidth3 = dimensions.width3 - dimensions.margin.right - dimensions.margin.left
+    dimensions.boundedHeight3 = dimensions.height3 - dimensions.margin.top - dimensions.margin.bottom
     
     var xScale = d3.scaleBand()
             .domain(data.map(function(d){return d.position_x_t;}).sort(function(a, b){ return a - b }))
@@ -233,5 +237,60 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
           .attr("x", 490).attr("y", 42).attr("fill", "white")
           .html("1057")
           
-    // Add cell life visualization
+    // Draw the third visualization, showing cell futures
+    var svg_life = d3.select("#life")
+            .style("width", dimensions.width3)
+            .style("height", dimensions.height3)
+    var xScaleLife = d3.scaleBand()
+            .domain(data.map(function(d){return d.cell_id;}).sort(function(a, b){ return a - b }))
+            .range([0, dimensions.boundedWidth3]).padding(0.2)
+    var yScaleLife = d3.scaleLinear([0, 384], [dimensions.boundedHeight3, 0])
+    
+    var bounds_life = svg_life.append("g")
+        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
+    var life_barchart = bounds_life
+                        .selectAll("bar")
+                        .data(data)
+                        .enter()
+                        .append("rect")
+                        .on('mouseover', function(d, i){
+                            d3.select(this)
+                            .attr("stroke", "black")
+                            .attr("stroke-width", "1")
+                        })
+                        .on('mouseout', function(d, i){
+                            d3.select(this)
+                            .attr("stroke-width", "0")
+                        })
+                        .attr("x", function(d){ return xScaleLife(d.cell_id); })
+                        .attr("width", xScaleLife.bandwidth)
+                        .attr("y", function(d){ return yScaleLife(d.frame_t); })
+                        .attr("height", function(d){ return dimensions.boundedHeight3 - yScaleLife(d.frame_t); })
+                        .attr("fill", function(d){
+                            if (d.FUTURE_STATUS == "ok") return "#888888";
+                            else if (d.FUTURE_STATUS == "divided") return "#0000ff";
+                            else return "#ff8800";
+                        })
+    var dummyAxisLifeX = d3.scaleLinear()
+                .domain([d3.min(data.map(function(d){return d.cell_id;})), d3.max(data.map(function(d){return d.cell_id;}))])
+                .range([dimensions.boundedWidth3, 0]);
+    var xAxisLife = d3.axisBottom(dummyAxisLifeX).ticks(40, "s")
+    svg_life.append("g")
+        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight3+dimensions.margin.bottom/4) + ")")
+        .call(xAxisLife)
+        .selectAll("text")	
+        .style("text-anchor", "end")
+        .attr("dx", "-.8em")
+        .attr("dy", ".15em")
+        .attr("transform", "rotate(-65)");
+    svg_life.append("text")
+        .attr("x", 750).attr("y", 530)
+        .html("Cell ID")
+    var yAxisLife = d3.axisLeft(yScaleLife).ticks(20, "s")
+    svg_life.append("g")
+        .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
+        .call(yAxisLife)
+    svg_life.append("text")
+        .attr("x", 12).attr("y", 290).attr("transform", "rotate(-90 12,290)")
+        .html("Frame")
 })
