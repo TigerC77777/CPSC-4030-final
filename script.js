@@ -245,7 +245,12 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
             .domain(data.map(function(d){return d.cell_id;}).sort(function(a, b){ return a - b }))
             .range([0, dimensions.boundedWidth3]).padding(0.2)
     var yScaleLife = d3.scaleLinear([0, 384], [dimensions.boundedHeight3, 0])
-    
+    function lifeColorScale(d) {
+        if (d.FUTURE_STATUS == "ok") return "#888888";
+        else if (d.FUTURE_STATUS == "divided") return "#0000ff";
+        else return "#ff8800";
+    }
+
     var bounds_life = svg_life.append("g")
         .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
     var life_barchart = bounds_life
@@ -266,11 +271,7 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
                         .attr("width", xScaleLife.bandwidth)
                         .attr("y", function(d){ return yScaleLife(d.frame_t); })
                         .attr("height", function(d){ return dimensions.boundedHeight3 - yScaleLife(d.frame_t); })
-                        .attr("fill", function(d){
-                            if (d.FUTURE_STATUS == "ok") return "#888888";
-                            else if (d.FUTURE_STATUS == "divided") return "#0000ff";
-                            else return "#ff8800";
-                        })
+                        .attr("fill", d => lifeColorScale(d))
     var dummyAxisLifeX = d3.scaleLinear()
                 .domain([d3.min(data.map(function(d){return d.cell_id;})), d3.max(data.map(function(d){return d.cell_id;}))])
                 .range([dimensions.boundedWidth3, 0]);
@@ -293,4 +294,58 @@ d3.csv("GT_FLD_U87.csv").then(function (data){
     svg_life.append("text")
         .attr("x", 12).attr("y", 290).attr("transform", "rotate(-90 12,290)")
         .html("Frame")
+    
+    // Add dropdown options
+    var future_dropdown = d3.select("#futures")
+    future_dropdown.append('option')
+        .attr("value", "all")
+        .html("All Cells")
+        .on('click', function(){
+            life_barchart.transition(500).attr("fill", d => lifeColorScale(d))
+        })
+    future_dropdown.append('option')
+        .attr("value", "no-future")
+        .html("No Future")
+        .on('click', function(){
+            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "ok" ? 'none' : lifeColorScale(d); })
+        })
+    future_dropdown.append('option')
+        .attr("value", "deaths")
+        .html("Apoptosis Only")
+        .on('click', function(){
+            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "no_future" ? lifeColorScale(d) : 'none'; })
+        })
+    future_dropdown.append('option')
+        .attr("value", "divides")
+        .html("Mitosis Only")
+        .on('click', function(){
+            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "divided" ? lifeColorScale(d) : 'none'; })
+        })
+        
+    // Add legend
+    var legend2 = d3.select("#life-legend")
+    legend2.append("rect")
+          .attr("x", 10).attr("y", 21)
+          .attr("width", 30).attr("height", 30)
+          .attr("fill", "#888888")
+    legend2.append("rect")
+          .attr("x", 80).attr("y", 21)
+          .attr("width", 30).attr("height", 30)
+          .attr("fill", "#ff8800")
+    legend2.append("rect")
+          .attr("x", 150).attr("y", 21)
+          .attr("width", 30).attr("height", 30)
+          .attr("fill", "#0000ff")
+    legend2.append("text")
+          .attr("x", 39).attr("y", 15)
+          .html("Future Legend")
+    legend2.append("text")
+          .attr("x", 0).attr("y", 65)
+          .html("Future")
+    legend2.append("text")
+          .attr("x", 57).attr("y", 65)
+          .html("Apoptosis")
+    legend2.append("text")
+          .attr("x", 138).attr("y", 65)
+          .html("Mitosis")
 })
