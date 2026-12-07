@@ -1,351 +1,441 @@
-d3.csv("GT_FLD_U87.csv").then(function (data){
 
-    var dimensions = ({
-        width1: 650,
-        height1: 650,
-        width2: 850,
-        height2: 550,
-        width3: 1500,
-        height3: 550,
-        margin: {
-            top: 10,
-            right: 10,
-            bottom: 76,
-            left: 40
-        }
-    })
+d3.csv("GT_FLD_U87.csv", d => ({
+    track: +d.track_id,
+    id: d.cell_id,
+    parent: d.PARENT_ID,
+    frame: +d.frame_t,
+    x: +d.position_x_t,
+    y: +d.position_y_t,
+    distance: d.DISPLACEMENT.trim() === "" ? NaN : +d.DISPLACEMENT,
+    status: d.FUTURE_STATUS
+})).then(data => {
+    const groups = d3.group(data, d => d.track);
+    const ids = Array.from(groups.keys()).sort(d3.ascending);
+    const selected = new Set();
+    const color = d3.scaleOrdinal(ids, d3.schemeTableau10);
+    const tracks = d3.select("#tracks");
 
-    // Draw the first visualization, showing positions
-    var svg = d3.select("#scatterplot")
-                .style("width", dimensions.width1)
-                .style("height", dimensions.height1)
+    tracks.selectAll("option").data(ids).join("option")
+        .attr("value", d => d)
+        .text(d => `Track ${d}`);
 
-    dimensions.boundedWidth1 = dimensions.width1 - dimensions.margin.right - dimensions.margin.left
-    dimensions.boundedHeight1 = dimensions.height1 - dimensions.margin.top - dimensions.margin.bottom
-    dimensions.boundedWidth2 = dimensions.width2 - dimensions.margin.right - dimensions.margin.left
-    dimensions.boundedHeight2 = dimensions.height2 - dimensions.margin.top - dimensions.margin.bottom
-    dimensions.boundedWidth3 = dimensions.width3 - dimensions.margin.right - dimensions.margin.left
-    dimensions.boundedHeight3 = dimensions.height3 - dimensions.margin.top - dimensions.margin.bottom
-    
-    var xScale = d3.scaleBand()
-            .domain(data.map(function(d){return d.position_x_t;}).sort(function(a, b){ return a - b }))
-            .range([0,dimensions.boundedWidth1]).padding(0.2)
-    var yScale = d3.scaleBand()
-            .domain(data.map(function(d){return d.position_y_t;}).sort(function(a, b){ return b - a }))
-            .range([0,dimensions.boundedHeight1])
-    var colorScale = d3.scaleLinear([0, 384], ["#000000", "#ff0000"])
+    const outcomes = d3.select("#futures");
 
-    var bounds = svg.append("g")
-        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
+    const labels = {
+        ok: "Recorded continuation",
+        divided: "Division",
+        no_future: "No recorded future"
+    };
 
-    var scatterplot = bounds
-                .selectAll("bar")
-                .data(data) 
-                .enter()
-                .append('circle')
-                .on('mouseover', function(d, i){
-                    d3.select(this)
-                    .attr("stroke", "black")
-                    .attr("stroke-width", "1")
-                })
-                .on('mouseout', function(d, i){
-                    d3.select(this)
-                    .attr("stroke-width", "0")
-                })
-                .attr('cx', function(d) { return xScale(d.position_x_t); })
-                .attr('cy', function(d) { return yScale(d.position_y_t); })
-                .attr('r', 3)
-                .attr("fill", d => colorScale(d.frame_t))
-          
-    // Draw the second visualization, showing distances
-    var svg_dist = d3.select("#barchart")
-            .style("width", dimensions.width2)
-            .style("height", dimensions.height2)
-            
-    var xScaleDist = d3.scaleLinear()
-                    .domain([0, 384])
-                    .range([0,dimensions.boundedWidth2]);
-    var yScaleDist = d3.scaleLinear()
-                    .domain([0, d3.max(data.map(function(d){return d.DISPLACEMENT;}))])
-                    .range([dimensions.boundedHeight2,0]);
-    var tracks = data.map(function(d){ return d.track_id;})
-    var unique_tracks = [...new Set(tracks)]
-    unique_tracks.sort(function(a, b){ return a - b })
-    var colorScaleDist = d3.scaleLinear([0, 113], ["#000000", "#0088ff"])
-         
-    var bounds_dist = svg_dist.append("g")
-        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
-    var distchart = bounds_dist
-                .selectAll("bar")
-                .data(data)
-                .enter()
-                .append('circle')
-                .on('mouseover', function(d, i){
-                    d3.select(this)
-                    .attr("stroke", "black")
-                    .attr("stroke-width", "1")
-                })
-                .on('mouseout', function(d, i){
-                    d3.select(this)
-                    .attr("stroke-width", "0")
-                })
-                .attr('cx', function(d) { return xScaleDist(d.frame_t); })
-                .attr('cy', function(d) { return yScaleDist(d.DISPLACEMENT); })
-                .attr('r', 3)
-                .attr('fill', d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
-    
-    // Add lines between points on second visualization
-    var track_groups = []
-    for (let i = 0; i < unique_tracks.length; i++)
-    {
-        var added_array = []
-        data.forEach(function(d){
-            if (d.track_id == unique_tracks[i])
-            {
-                added_array.push(d)
-            }
-        })
-        track_groups.push(added_array)
-    }
-    
-    var bounds_lines = svg_dist.append("g")
-        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
-    const line = d3.line().x((d) => xScaleDist(d.frame_t)).y((d) => yScaleDist(d.DISPLACEMENT))
-    for (let j = 0; j < track_groups.length; j++)
-    {
-        bounds_lines.selectAll("bar").data(track_groups[j]).enter()
-                    .append("path").attr("d", line(track_groups[j]))
-                    .attr("stroke", d => colorScaleDist(unique_tracks.indexOf(d.track_id)))
-                    .attr("stroke-width", 1)
-                    .attr("fill", "none")
-    }
+    const statusColor = d3.scaleOrdinal(
+        ["ok", "divided", "no_future"],
+        ["#94a3b8", "#2563eb", "#ea580c"]
+    );
 
-    // Setup axes for both visualizations
-    var dummyAxisScaleX = d3.scaleLinear()
-                .domain([d3.min(data.map(function(d){return d.position_x_t;})), d3.max(data.map(function(d){return d.position_x_t;}))])
-                .range([0, dimensions.boundedWidth1]);
-    var xAxis = d3.axisBottom(dummyAxisScaleX).ticks(20, "s")
+    outcomes.selectAll("option")
+        .data(["all", "ok", "divided", "no_future"])
+        .join("option")
+        .attr("value", d => d)
+        .text(d => d === "all" ? "All outcomes" : labels[d]);
 
-    svg.append("g")
-        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight1+dimensions.margin.bottom/4) + ")")
-        .call(xAxis)
-        .selectAll("text")	
-        .style("text-anchor", "end")
-        .attr("dx", "-.8em")
-        .attr("dy", ".15em")
-        .attr("transform", "rotate(-65)")
-    svg.append("text")
-        .attr("x", 295).attr("y", 630)
-        .html("X Position")
+    const setup = (id, width, height, margin) => {
+        const svg = d3.select(id);
+        const g = svg.append("g")
+            .attr("transform", `translate(${margin.left},${margin.top})`);
 
-    var dummyAxisScaleY = d3.scaleLinear()
-                    .domain([0, 900])
-                    .range([dimensions.boundedHeight1,0]);
-    var yAxis = d3.axisLeft(dummyAxisScaleY).ticks(20, "s")
+        return {
+            g,
+            w: width - margin.left - margin.right,
+            h: height - margin.top - margin.bottom
+        };
+    };
 
-    svg.append("g")
-        .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
-        .call(yAxis)
-    svg.append("text")
-        .attr("x", 12).attr("y", 330).attr("transform", "rotate(-90 12,330)")
-        .html("Y Position")
+    const axisLabels = (g, w, h, x, y) => {
+        g.append("text")
+            .attr("x", w / 2)
+            .attr("y", h + 42)
+            .attr("text-anchor", "middle")
+            .attr("font-size", 12)
+            .text(x);
 
-    var xAxisDist = d3.axisBottom(xScaleDist).ticks(20, "s")
-    svg_dist.append("g")
-        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight2+dimensions.margin.bottom/4) + ")")
-        .call(xAxisDist)
-        .selectAll("text")	
-        .style("text-anchor", "end")
-        .attr("dx", "-.8em")
-        .attr("dy", ".15em")
-        .attr("transform", "rotate(-65)");
-    svg_dist.append("text")
-        .attr("x", 425).attr("y", 530)
-        .html("Frame")
-        
-    var yAxisDist = d3.axisLeft(yScaleDist).tickValues([10, 20, 30, 40, 50, 60, 70, 80, 90, 100])
-    svg_dist.append("g")
-        .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
-        .call(yAxisDist)
-    svg_dist.append("text")
-        .attr("x", 12).attr("y", 290).attr("transform", "rotate(-90 12,290)")
-        .html("Displacement")
+        g.append("text")
+            .attr("transform", `translate(-44,${h / 2}) rotate(-90)`)
+            .attr("text-anchor", "middle")
+            .attr("font-size", 12)
+            .text(y);
+    };
 
-    // Add dropdown options
-    var track_dropdown = d3.select("#tracks")
-    track_dropdown.append('option')
-        .attr("value", "all")
-        .html("All Tracks")
-        .on('click', function(){
-            scatterplot.transition(500).attr('r', 3);
-            distchart.transition(500).attr('r', 3);
-        })
-    
-    var tracks = data.map(function(d){ return d.track_id;})
-    var unique_tracks = [...new Set(tracks)]
-    unique_tracks.sort(function(a, b){ return a - b })
-    unique_tracks.forEach(function(d){ 
-        track_dropdown.append('option')
-        .attr("value", d)
-        .html(`Track ${d}`)
-        .on('click', function(){
-            scatterplot.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
-            distchart.transition(500).attr('r', function(d2){ return d2.track_id == d ? 3 : 0; });
-            bounds_lines.transition(500).attr('stroke', function(d2){ return d2.track_id == d ? d => colorScaleDist(unique_tracks.indexOf(d.track_id)) : 'none' });
-        })
-    })
-    
-    // Add legend
-    var legend = d3.select("#legend")
-    var gradient_pos = legend.append("linearGradient")
-                     .attr("id", "grad1")
-                     .attr("x1", "0%").attr("x2", "100%")
-                     .attr("y1", "0%").attr("y2", "0%")
-    gradient_pos.append("stop").attr("offset", "0%").attr("stop-color", "#000000")
-    gradient_pos.append("stop").attr("offset", "100%").attr("stop-color", "#ff0000")
-    var gradient_dist = legend.append("linearGradient")
-                     .attr("id", "grad2")
-                     .attr("x1", "0%").attr("x2", "100%")
-                     .attr("y1", "0%").attr("y2", "0%")
-    gradient_dist.append("stop").attr("offset", "0%").attr("stop-color", "#000000")
-    gradient_dist.append("stop").attr("offset", "100%").attr("stop-color", "#0088ff")
-    
-    legend.append("rect")
-          .attr("x", 0).attr("y", 21)
-          .attr("width", 250).attr("height", 30)
-          .attr("fill", "url(#grad1)")
-    legend.append("rect")
-          .attr("x", 280).attr("y", 21)
-          .attr("width", 250).attr("height", 30)
-          .attr("fill", "url(#grad2)")
+    const a = setup("#scatterplot", 650, 500, {
+        top: 20, right: 20, bottom: 65, left: 65
+    });
+
+    const x = d3.scaleLinear()
+        .domain([0, d3.max(data, d => d.x)])
+        .nice()
+        .range([0, a.w]);
+
+    const y = d3.scaleLinear()
+        .domain([0, d3.max(data, d => d.y)])
+        .nice()
+        .range([a.h, 0]);
+
+    a.g.append("g")
+        .attr("transform", `translate(0,${a.h})`)
+        .call(d3.axisBottom(x));
+
+    a.g.append("g").call(d3.axisLeft(y));
+
+    axisLabels(a.g, a.w, a.h, "X Position", "Y Position");
+
+    const visible = data.filter(d => d.x >= 0 && d.y >= 0);
+
+    const dots = a.g.append("g")
+        .selectAll("circle")
+        .data(visible)
+        .join("circle")
+        .attr("cx", d => x(d.x))
+        .attr("cy", d => y(d.y))
+        .attr("r", 1.6)
+        .attr("fill", "#64748b")
+        .attr("opacity", 0.26);
+
+    const pathLayer = a.g.append("g")
+        .attr("pointer-events", "none");
+
+    const focus = a.g.append("g");
+
+    const byId = new Map(data.map(d => [d.id, d]));
+
+    const legend = d3.select("#legend");
+
     legend.append("text")
-          .attr("x", 35).attr("y", 15)
-          .html("Position Legend (Frame)")
+        .attr("x", 10)
+        .attr("y", 18)
+        .attr("font-size", 13)
+        .text("Gray: all positions | Color: selected tracks");
+
     legend.append("text")
-          .attr("x", 315).attr("y", 15)
-          .html("Distance Legend (Track)")
-    legend.append("text")
-          .attr("x", 5).attr("y", 42).attr("fill", "white")
-          .html("0")
-    legend.append("text")
-          .attr("x", 216).attr("y", 42).attr("fill", "white")
-          .html("384")
-    legend.append("text")
-          .attr("x", 285).attr("y", 42).attr("fill", "white")
-          .html("0")
-    legend.append("text")
-          .attr("x", 490).attr("y", 42).attr("fill", "white")
-          .html("1057")
-          
-    // Draw the third visualization, showing cell futures
-    var svg_life = d3.select("#life")
-            .style("width", dimensions.width3)
-            .style("height", dimensions.height3)
-    var xScaleLife = d3.scaleBand()
-            .domain(data.map(function(d){return d.cell_id;}).sort(function(a, b){ return a - b }))
-            .range([0, dimensions.boundedWidth3]).padding(0.2)
-    var yScaleLife = d3.scaleLinear([0, 384], [dimensions.boundedHeight3, 0])
-    function lifeColorScale(d) {
-        if (d.FUTURE_STATUS == "ok") return "#888888";
-        else if (d.FUTURE_STATUS == "divided") return "#0000ff";
-        else return "#ff8800";
+        .attr("x", 10)
+        .attr("y", 36)
+        .attr("font-size", 11)
+        .text(`${data.length - visible.length} negative-coordinate observations omitted.`);
+
+    function calculateStats(id, rows) {
+        const values = rows
+            .filter(d => d.status === "ok" && Number.isFinite(d.distance))
+            .map(d => d.distance)
+            .sort(d3.ascending);
+
+        const q1 = d3.quantileSorted(values, 0.25);
+        const median = d3.quantileSorted(values, 0.5);
+        const q3 = d3.quantileSorted(values, 0.75);
+        const iqr = q3 - q1;
+
+        const inside = values.filter(
+            v => v >= q1 - 1.5 * iqr && v <= q3 + 1.5 * iqr
+        );
+
+        return {
+            id,
+            n: values.length,
+            q1,
+            median,
+            q3,
+            low: d3.min(inside),
+            high: d3.max(inside),
+            outliers: values.filter(
+                v => v < q1 - 1.5 * iqr || v > q3 + 1.5 * iqr
+            )
+        };
     }
 
-    var bounds_life = svg_life.append("g")
-        .style("transform", `translate(${dimensions.margin.left}px, ${dimensions.margin.top}px)`)
-    var life_barchart = bounds_life
-                        .selectAll("bar")
-                        .data(data)
-                        .enter()
-                        .append("rect")
-                        .on('mouseover', function(d, i){
-                            d3.select(this)
-                            .attr("stroke", "black")
-                            .attr("stroke-width", "1")
-                        })
-                        .on('mouseout', function(d, i){
-                            d3.select(this)
-                            .attr("stroke-width", "0")
-                        })
-                        .attr("x", function(d){ return xScaleLife(d.cell_id); })
-                        .attr("width", xScaleLife.bandwidth)
-                        .attr("y", function(d){ return yScaleLife(d.frame_t); })
-                        .attr("height", function(d){ return dimensions.boundedHeight3 - yScaleLife(d.frame_t); })
-                        .attr("fill", d => lifeColorScale(d))
-    var dummyAxisLifeX = d3.scaleLinear()
-                .domain([d3.min(data.map(function(d){return d.cell_id;})), d3.max(data.map(function(d){return d.cell_id;}))])
-                .range([dimensions.boundedWidth3, 0]);
-    var xAxisLife = d3.axisBottom(dummyAxisLifeX).ticks(40, "s")
-    svg_life.append("g")
-        .attr("transform", "translate("+ dimensions.margin.left + "," + (dimensions.boundedHeight3+dimensions.margin.bottom/4) + ")")
-        .call(xAxisLife)
-        .selectAll("text")	
-        .style("text-anchor", "end")
-        .attr("dx", "-.8em")
-        .attr("dy", ".15em")
-        .attr("transform", "rotate(-65)");
-    svg_life.append("text")
-        .attr("x", 750).attr("y", 530)
-        .html("Cell ID")
-    var yAxisLife = d3.axisLeft(yScaleLife).ticks(20, "s")
-    svg_life.append("g")
-        .attr("transform", "translate("+dimensions.margin.left+","+ dimensions.margin.top +")")
-        .call(yAxisLife)
-    svg_life.append("text")
-        .attr("x", 12).attr("y", 290).attr("transform", "rotate(-90 12,290)")
-        .html("Frame")
-    
-    // Add dropdown options
-    var future_dropdown = d3.select("#futures")
-    future_dropdown.append('option')
-        .attr("value", "all")
-        .html("All Cells")
-        .on('click', function(){
-            life_barchart.transition(500).attr("fill", d => lifeColorScale(d))
-        })
-    future_dropdown.append('option')
-        .attr("value", "no-future")
-        .html("No Future")
-        .on('click', function(){
-            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "ok" ? 'none' : lifeColorScale(d); })
-        })
-    future_dropdown.append('option')
-        .attr("value", "deaths")
-        .html("Apoptosis Only")
-        .on('click', function(){
-            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "no_future" ? lifeColorScale(d) : 'none'; })
-        })
-    future_dropdown.append('option')
-        .attr("value", "divides")
-        .html("Mitosis Only")
-        .on('click', function(){
-            life_barchart.transition(500).attr("fill", function(d){ return d.FUTURE_STATUS == "divided" ? lifeColorScale(d) : 'none'; })
-        })
-        
-    // Add legend
-    var legend2 = d3.select("#life-legend")
-    legend2.append("rect")
-          .attr("x", 10).attr("y", 21)
-          .attr("width", 30).attr("height", 30)
-          .attr("fill", "#888888")
-    legend2.append("rect")
-          .attr("x", 80).attr("y", 21)
-          .attr("width", 30).attr("height", 30)
-          .attr("fill", "#ff8800")
-    legend2.append("rect")
-          .attr("x", 150).attr("y", 21)
-          .attr("width", 30).attr("height", 30)
-          .attr("fill", "#0000ff")
-    legend2.append("text")
-          .attr("x", 39).attr("y", 15)
-          .html("Future Legend")
-    legend2.append("text")
-          .attr("x", 0).attr("y", 65)
-          .html("Future")
-    legend2.append("text")
-          .attr("x", 57).attr("y", 65)
-          .html("Apoptosis")
-    legend2.append("text")
-          .attr("x", 138).attr("y", 65)
-          .html("Mitosis")
-})
+    const stats = ids.map(id =>
+        calculateStats(id, groups.get(id))
+    ).filter(d => d.n);
+
+    const pooled = calculateStats("All", data);
+
+    const b = setup("#barchart", 650, 500, {
+        top: 20, right: 20, bottom: 75, left: 70
+    });
+
+    const maxDist = d3.max(
+        data.filter(d => Number.isFinite(d.distance)),
+        d => d.distance
+    );
+
+    const by = d3.scaleLinear()
+        .domain([0, maxDist])
+        .nice()
+        .range([b.h, 0]);
+
+    b.g.append("g").call(d3.axisLeft(by));
+
+    axisLabels(
+        b.g, b.w, b.h + 10,
+        "Track ID",
+        "Frame-to-Frame Movement"
+    );
+
+    const bxAxis = b.g.append("g")
+        .attr("transform", `translate(0,${b.h})`);
+
+    const boxes = b.g.append("g");
+
+    const c = setup("#life", 1200, 450, {
+        top: 20, right: 30, bottom: 70, left: 65
+    });
+
+    const cx = d3.scaleLinear()
+        .domain([0, d3.max(data, d => d.frame)])
+        .nice()
+        .range([0, c.w]);
+
+    const cy = d3.scaleBand()
+        .domain(ids)
+        .range([0, c.h])
+        .padding(0.2);
+
+    c.g.append("g")
+        .attr("transform", `translate(0,${c.h})`)
+        .call(d3.axisBottom(cx));
+
+    const cyAxis = c.g.append("g");
+
+    axisLabels(
+        c.g, c.w, c.h,
+        "Frame (First to Last Observed)",
+        "Track ID"
+    );
+
+    const spans = ids.map(id => ({
+        id,
+        start: d3.min(groups.get(id), d => d.frame),
+        end: d3.max(groups.get(id), d => d.frame)
+    }));
+
+    const bars = c.g.append("g");
+    const events = c.g.append("g");
+
+    const lifeLegend = d3.select("#life-legend");
+
+    ["ok", "divided", "no_future"].forEach((s, i) => {
+        lifeLegend.append("rect")
+            .attr("x", i * 270 + 10)
+            .attr("y", 9)
+            .attr("width", 14)
+            .attr("height", 14)
+            .attr("fill", statusColor(s));
+
+        lifeLegend.append("text")
+            .attr("x", i * 270 + 30)
+            .attr("y", 21)
+            .attr("font-size", 13)
+            .text(labels[s]);
+    });
+
+    lifeLegend.append("text")
+        .attr("x", 10)
+        .attr("y", 42)
+        .attr("font-size", 12)
+        .text("Gray intervals show observed track duration, not individual cell lifespan.");
+
+    d3.select("#life")
+        .select(function() { return this.parentNode; })
+        .select("h2")
+        .text("Track Duration and Recorded Outcomes");
+
+    function updateLife() {
+        const shown = selected.size
+            ? ids.filter(id => selected.has(id))
+            : ids;
+
+        cy.domain(shown);
+
+        cyAxis.call(
+            d3.axisLeft(cy).tickValues(
+                shown.filter((d, i) =>
+                    i % Math.max(1, Math.ceil(shown.length / 24)) === 0
+                )
+            )
+        );
+
+        const filter = outcomes.property("value");
+
+        bars.selectAll("rect")
+            .data(spans.filter(d => shown.includes(d.id)), d => d.id)
+            .join("rect")
+            .attr("x", d => cx(d.start))
+            .attr("y", d => cy(d.id) + (cy.bandwidth() - Math.min(12, cy.bandwidth())) / 2)
+            .attr("width", d => Math.max(1, cx(d.end) - cx(d.start)))
+            .attr("height", Math.min(12, cy.bandwidth()))
+            .attr("fill", "#cbd5e1")
+            .selectAll("title")
+            .data(d => [d])
+            .join("title")
+            .text(d => `Track ${d.id}: Frames ${d.start}-${d.end}`);
+
+        const records = data.filter(d =>
+            shown.includes(d.track) &&
+            (filter === "all" ? d.status !== "ok" : d.status === filter)
+        );
+
+        events.selectAll("circle")
+            .data(records, d => d.id)
+            .join("circle")
+            .attr("cx", d => cx(d.frame))
+            .attr("cy", d => cy(d.track) + cy.bandwidth() / 2)
+            .attr("r", Math.min(4, Math.max(1.3, cy.bandwidth() / 2)))
+            .attr("fill", d => statusColor(d.status))
+            .selectAll("title")
+            .data(d => [d])
+            .join("title")
+            .text(d => `Track ${d.track}, Frame ${d.frame}: ${labels[d.status]}`);
+    }
+
+    function update() {
+        const chosen = visible.filter(d => selected.has(d.track));
+
+        dots.attr("opacity", selected.size ? 0.12 : 0.26);
+
+        const links = chosen
+            .map(d => ({
+                child: d,
+                parent: byId.get(d.parent)
+            }))
+            .filter(d =>
+                d.parent &&
+                d.parent.track === d.child.track &&
+                d.parent.x >= 0 &&
+                d.parent.y >= 0
+            );
+
+        pathLayer.selectAll("line")
+            .data(links, d => d.child.id)
+            .join("line")
+            .attr("x1", d => x(d.parent.x))
+            .attr("y1", d => y(d.parent.y))
+            .attr("x2", d => x(d.child.x))
+            .attr("y2", d => y(d.child.y))
+            .attr("stroke", d => color(d.child.track))
+            .attr("stroke-width", 1.4)
+            .attr("opacity", 0.65);
+
+        focus.selectAll("circle")
+            .data(chosen, d => d.id)
+            .join("circle")
+            .attr("cx", d => x(d.x))
+            .attr("cy", d => y(d.y))
+            .attr("r", 2.8)
+            .attr("fill", d => color(d.track))
+            .selectAll("title")
+            .data(d => [d])
+            .join("title")
+            .text(d => `Track ${d.track}, Frame ${d.frame}\nX: ${d.x.toFixed(2)}, Y: ${d.y.toFixed(2)}`);
+
+        const shown = selected.size
+            ? stats.filter(d => selected.has(d.id))
+            : [pooled];
+
+        const bx = d3.scaleBand()
+            .domain(shown.map(d => d.id))
+            .range([0, b.w])
+            .padding(0.35);
+
+        bxAxis.call(
+            d3.axisBottom(bx).tickValues(
+                bx.domain().filter((d, i) =>
+                    i % Math.max(1, Math.ceil(shown.length / 15)) === 0
+                )
+            )
+        );
+
+        boxes.selectAll("*").remove();
+
+        const g = boxes.selectAll("g")
+            .data(shown)
+            .join("g")
+            .attr("transform", d =>
+                `translate(${bx(d.id) + bx.bandwidth() / 2},0)`
+            );
+
+        const bw = Math.min(85, bx.bandwidth());
+
+        g.append("line")
+            .attr("y1", d => by(d.low))
+            .attr("y2", d => by(d.high))
+            .attr("stroke", "#334155");
+
+        g.append("rect")
+            .attr("x", -bw / 2)
+            .attr("width", bw)
+            .attr("y", d => by(d.q3))
+            .attr("height", d => Math.max(1, by(d.q1) - by(d.q3)))
+            .attr("fill", d => d.id === "All" ? "#94a3b8" : color(d.id))
+            .attr("opacity", 0.75)
+            .attr("stroke", "#334155");
+
+        g.append("line")
+            .attr("x1", -bw / 2)
+            .attr("x2", bw / 2)
+            .attr("y1", d => by(d.median))
+            .attr("y2", d => by(d.median))
+            .attr("stroke", "#111827")
+            .attr("stroke-width", 2);
+
+        ["low", "high"].forEach(k => {
+            g.append("line")
+                .attr("x1", -bw / 4)
+                .attr("x2", bw / 4)
+                .attr("y1", d => by(d[k]))
+                .attr("y2", d => by(d[k]))
+                .attr("stroke", "#334155");
+        });
+
+        g.selectAll("circle")
+            .data(d => d.outliers)
+            .join("circle")
+            .attr("cy", d => by(d))
+            .attr("r", 2)
+            .attr("fill", "#334155")
+            .attr("opacity", 0.35);
+
+        g.append("title")
+            .text(d => `Track ${d.id}\nObservations: ${d.n}\nMedian: ${d.median.toFixed(2)}\nQ1: ${d.q1.toFixed(2)}\nQ3: ${d.q3.toFixed(2)}`);
+
+        d3.select("#summary").text(
+            selected.size
+                ? `${selected.size} selected tracks | ${chosen.length} visible selected positions`
+                : `All ${ids.length} tracks | ${data.length} observations. Select tracks to compare movement.`
+        );
+
+        updateLife();
+    }
+
+    tracks.on("change", function() {
+        selected.clear();
+
+        Array.from(this.selectedOptions).forEach(o =>
+            selected.add(+o.value)
+        );
+
+        update();
+    });
+
+    d3.select("#reset").on("click", () => {
+        selected.clear();
+        tracks.selectAll("option").property("selected", false);
+        update();
+    });
+
+    outcomes.on("change", updateLife);
+
+    update();
+
+}).catch(error => {
+    console.error(error);
+
+    d3.select("#summary").text(
+        "Unable to load data. Check the CSV filename and run with Live Server."
+    );
+});

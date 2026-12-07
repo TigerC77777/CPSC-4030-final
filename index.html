@@ -1,22 +1,94 @@
+
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="UTF-8"/>
-    <title>Cell Tracks</title>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cell Behavior Dashboard</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
-  </head>
-  <body>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            margin: 24px;
+            color: #222;
+        }
 
-    <h1>Cell Track Data</h1>
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 20px;
+        }
 
-    <svg id="scatterplot" width="650" height="650"></svg>
-    <svg id="barchart" width="850" height="550"></svg>
-    <select id="tracks"></select>
-    <br><svg id="legend" width="530" height="60"></svg>
-    <br><svg id="life" width="1500" height="550"></svg>
-    <select id="futures"></select>
-    <br><svg id="life-legend" width="200" height="75"></svg>
+        .panel {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .full-width {
+            grid-column: 1 / -1;
+        }
+
+        svg {
+            width: 100%;
+            height: auto;
+        }
+
+        select, button {
+            padding: 8px;
+            margin: 5px;
+        }
+
+        h2 {
+            font-size: 18px;
+        }
+
+        @media (max-width: 800px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Cell Behavior Exploration Dashboard</h1>
+    <p>Explore cell movement, track variability, and cell outcomes in the U87 dataset.</p>
+
+    <div class="panel">
+        <label for="tracks">Select Tracks:</label>
+        <select id="tracks" multiple size="5"></select>
+        <button id="reset">Reset Selection</button>
+        <p>Hold Ctrl to select multiple tracks.</p>
+        <p id="summary"></p>
+    </div>
+
+    <br>
+
+    <div class="dashboard">
+        <div class="panel">
+            <h2>Cell Positions and Tracks</h2>
+            <svg id="scatterplot" viewBox="0 0 650 500"></svg>
+            <svg id="legend" viewBox="0 0 650 50"></svg>
+        </div>
+
+        <div class="panel">
+            <h2>Cell Movement Distribution</h2>
+            <svg id="barchart" viewBox="0 0 650 500"></svg>
+        </div>
+
+        <div class="panel full-width">
+            <h2>Cell Duration and Outcomes</h2>
+            <label for="futures">Filter Outcomes:</label>
+            <select id="futures"></select>
+            <svg id="life" viewBox="0 0 1200 450"></svg>
+            <svg id="life-legend" viewBox="0 0 1200 50"></svg>
+        </div>
+    </div>
 
     <script src="script.js"></script>
-  </body>
+
+</body>
 </html>
